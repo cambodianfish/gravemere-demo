@@ -1,0 +1,167 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Gravemere — demo</title><style>#online{display:none!important}</style>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+body{height:100vh;overflow:hidden;background:#0d1617;color:#e8f0e4;font:15px/1.35 system-ui,sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden}
+canvas#world,canvas#over{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+canvas#over{pointer-events:none}
+#minimap{width:100%;display:block;border-radius:6px;cursor:pointer}
+.hud{position:absolute;background:#152325e8;border:1px solid #3b635e;border-radius:12px;padding:8px 10px}
+#status{left:10px;top:10px;width:270px}
+#quest{left:10px;top:138px;width:270px;font-size:13px;max-height:34vh;overflow:hidden}
+#mapbox{right:10px;top:10px;width:270px;padding:6px}
+#mapbox h2{display:flex;align-items:center;gap:4px;margin-bottom:5px}#mapbox h2 span{flex:1}#mapbox h2 button{padding:0 9px;font-size:15px}
+#mapbox.shut canvas{display:none}
+#hpbar{height:10px;background:#0d1617;border-radius:5px;overflow:hidden;margin:4px 0}#hpbar i{display:block;height:100%;background:#e0564a}
+#dock{position:absolute;right:10px;top:var(--dock,300px);bottom:70px;width:300px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;pointer-events:none;overscroll-behavior:contain}
+.pop{position:static;flex:none;display:none;pointer-events:auto}.pop.open{display:block}
+.pop h2{display:flex;align-items:center;justify-content:space-between;gap:6px}.pop h2 button{padding:0 8px;font-size:13px}
+.pop .row{margin-top:6px}
+#bagtabs{display:flex;gap:3px;margin-bottom:6px}#bagtabs button{flex:1;padding:4px 0;font-size:12px;white-space:nowrap}
+#panel h4{margin:10px 0 2px;color:#ffcf6b}
+#actions{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap;background:#152325e8;border:1px solid #3b635e;border-radius:12px;padding:6px}
+#actions button{padding:8px 11px}#actions kbd{font:11px system-ui;opacity:.6;margin-left:4px}
+@media (max-width:1250px){#actions{left:10px;transform:none;flex-wrap:wrap;max-width:calc(100vw - 250px)}#log{bottom:120px!important}}
+#view{position:absolute;right:10px;bottom:10px;z-index:1;display:flex;gap:6px}#view button{font-size:20px;width:44px;height:44px;background:#152325dd}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;color:#ffcf6b}
+aside{flex:none;width:440px;background:#152325;border-left:2px solid #2c4a47;padding:10px;display:flex;flex-direction:column;gap:9px;overflow-y:auto}
+h1{font:700 22px Georgia,serif;color:#ffcf6b;letter-spacing:1px}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#7fb8a8;margin-bottom:4px}
+.card{background:#1d3033;border-radius:10px;padding:8px}
+button{background:#2c4a47;color:#e8f0e4;border:0;border-radius:8px;padding:7px 10px;cursor:pointer;font:inherit}
+button:hover{background:#3b635e} button.on{background:#c8842e}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+#bag{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.slot{aspect-ratio:1;background:#12201f;border-radius:6px;display:flex;align-items:center;justify-content:center}
+.slot img{width:90%;pointer-events:none}.slot.full{cursor:pointer}.slot.full:hover{background:#2c4a47}
+.slot.hint,button.hint{outline:3px solid #ffcf6b;animation:pulse .8s infinite alternate}
+@keyframes pulse{to{outline-color:#ff7a59}}
+#status,#quest,#mapbox,#actions,#view{transition:opacity 2.5s}
+body.still #status,body.still #quest,body.still #mapbox,body.still #actions,body.still #view{opacity:.06}
+.skill{display:flex;justify-content:space-between;font-size:13px}
+.bar{height:4px;background:#0d1617;border-radius:2px;margin:1px 0 4px}.bar i{display:block;height:100%;background:#8fd05a;border-radius:2px}
+#log{position:absolute;left:10px;bottom:70px;max-width:440px;pointer-events:none;font-size:14px;text-shadow:0 1px 2px #000}
+#log div{background:#0d1617cc;border-radius:6px;padding:2px 8px;margin-top:3px;width:fit-content}
+.level,.win{color:#ffcf6b;font-weight:700}.warn{color:#ff9d85}.talk{color:#a8e0ff}
+#tip{z-index:1;position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 600px);text-align:center;background:#152325ee;border:2px solid #ffcf6b;border-radius:14px;padding:8px 18px;font-size:17px;display:none}
+#hover{position:absolute;pointer-events:none;background:#000c;border-radius:6px;padding:2px 8px;display:none;white-space:nowrap}
+#panel{z-index:2;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:430px;max-height:90%;overflow-y:auto;background:#1d3033;border:2px solid #ffcf6b;border-radius:14px;padding:14px;display:none}
+#panel h3{margin-bottom:8px;color:#ffcf6b}
+.line{display:flex;align-items:center;gap:8px;margin:5px 0}.line img{width:30px}.line span{flex:1}
+h1 img{width:30px;height:30px;vertical-align:-5px}
+#worn{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+#bag{grid-template-columns:repeat(7,1fr)!important;gap:4px!important}
+.slot img{width:100%!important}.slot small{color:#5f857c;font-size:11px}
+#item{position:fixed;z-index:5;display:none;width:300px;background:#12201ff5;border:2px solid #ffcf6b;border-radius:12px;padding:8px;text-align:center;pointer-events:none}
+#item img{width:260px;height:260px;display:block;margin:auto}
+.line img{width:80px!important;height:80px}.line.off span{opacity:.5}
+#panel{width:520px!important}
+#panel h3{font-size:20px}#panel>div{margin-top:4px}
+.swatch{width:30px;height:30px}.big{font-size:17px}
+#panel .big{margin-top:10px}
+select{-webkit-appearance:none;appearance:none}
+input,select{font:inherit;background:#12201f;color:#e8f0e4;border:1px solid #3b635e;border-radius:8px;padding:5px 8px;user-select:text;-webkit-user-select:text}
+.row.music select{flex:1;min-width:0}.row.music input{width:110px}
+#buffs,#gear,#players{font-size:13px}#players{color:#8ae8ff}
+#title{position:fixed;inset:0;z-index:8;display:none;background:radial-gradient(circle at 30% 30%,#2f5a50,#0e1a1a 75%);gap:24px;padding:24px;justify-content:center}
+#title .figure{flex:1;max-width:560px;display:flex;flex-direction:column;min-height:0}
+#title h1{font-size:44px;text-align:center}#title h1 img{width:48px;height:48px}
+#portrait{flex:1;width:100%;min-height:0;display:block}
+#choices{width:600px;max-width:55%;overflow-y:auto;background:#1d302fee;border:2px solid #ffcf6b;border-radius:16px;padding:18px}
+#choices>*{margin-top:8px}#choices h2{margin-top:0;font-size:24px}
+#choices .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#choices .pick{width:110px}
+.save{display:block;width:100%;text-align:left;font-size:17px}.save small{display:block;font-size:13px;opacity:.85}
+#wait{position:fixed;inset:0;z-index:9;display:none;background:#0e1a1add;text-align:center;padding-top:40vh;font-size:28px}
+/* a storybook look: parchment scrolls on wooden rods */
+:root{--ink:#4a2c12;--paper:#f6e7bd;--paper2:#e9d29a;--wood:#8a5a2b;--wood2:#5e3a1c;--gold:#ffcf6b;--hand:'Chancery Uralic','URW Chancery L',cursive;--book:'Bookman Uralic','URW Bookman',Georgia,serif}
+body{font-family:var(--book);font-size:14px}
+.hud,#panel,#actions,#choices,#item,#tip,#hover{color:var(--ink);background:radial-gradient(ellipse at 50% 40%,var(--paper) 55%,var(--paper2) 100%);border:3px solid var(--wood);box-shadow:0 0 0 1px var(--wood2),inset 0 0 18px #b07a3070,0 5px 14px #0007}
+.hud{border-radius:14px}
+#status{border-radius:22px}
+#quest,#panel,#choices{border-width:0;border-top:13px solid var(--wood);border-bottom:13px solid var(--wood);border-radius:11px;box-shadow:inset 0 9px 9px -7px #6b421c,inset 0 -9px 9px -7px #6b421c,inset 0 0 22px #b07a3070,0 6px 16px #0008}
+#quest{padding:9px 14px;top:142px}
+#quest h2,#panel h3,#choices h2,#choices h3{font-family:var(--hand);color:#8a3b12;text-transform:none;letter-spacing:0}
+#quest h2{font-size:21px;text-align:center;margin:0}
+#quest #qtitle{font-family:var(--hand);font-size:18px;display:block}
+.hud h2{color:#8a3b12;font-family:var(--hand);font-size:17px;text-transform:none;letter-spacing:0}
+#panel h4{color:#8a3b12;font-family:var(--hand);font-size:18px}
+#choices h3{font-size:21px;margin-top:12px}
+.level,.win{color:#ffcf6b}.hud .level,#panel .level{color:#8a3b12}.hud .warn,#panel .warn{color:#a82a14}#players{color:#1c5a86}
+button,select,input{font-family:var(--book)}
+button{background:linear-gradient(#b57d45,#8a5a2b);color:#fff4d6;border:2px solid var(--wood2);border-radius:12px;box-shadow:0 2px 0 var(--wood2);text-shadow:0 1px 1px #0008}
+button:hover{background:linear-gradient(#c89055,#9d6a34)}button:active{transform:translateY(2px);box-shadow:none}
+button.on{background:linear-gradient(#ffd56a,#e09a2c);color:var(--ink);text-shadow:none}
+#view button{background:linear-gradient(#b57d45,#8a5a2b)}
+input,select{background:#fff6dc;color:var(--ink);border-color:var(--wood)}
+input[type=range]{background:none;border:0;padding:0;accent-color:#a8641c}
+.slot{background:#d9bd83;box-shadow:inset 0 2px 4px #0005;border-radius:10px}.slot.full:hover{background:#ecd59c}.slot small{color:#7a5a30}
+#hpbar,.bar{background:#c4a56a}
+#log div{background:#f6e7bdee;color:var(--ink);text-shadow:none;border:1px solid var(--wood)}
+#log .level,#log .win{color:#8a3b12}#log .warn{color:#a82a14}#log .talk{color:#1c5a86}
+#log{text-shadow:none}
+#tip{font-family:var(--book);border-radius:18px}
+.save{font-family:var(--book)}
+.tabs{justify-content:center}.tabs button{font-size:16px}
+.slide input{flex:1;min-width:0}.slide small{width:52px;text-align:center}
+#hover{font-size:13px;padding:5px 10px;border-width:2px;border-radius:10px;text-align:center}
+#hover.foe{border-color:#c8321e;min-width:180px}
+#hover .life{height:8px;background:#7a5a30;border-radius:4px;overflow:hidden;margin:4px 0}#hover .life i{display:block;height:100%;background:#d8382c}
+#bag,#worn{position:relative}.slot{position:relative}
+.slot .wear{position:absolute;left:7%;bottom:3px;height:4px;background:#4f8a2e;border-radius:2px;pointer-events:none}.slot .wear.low{background:#c8321e}
+.slot.knack{box-shadow:inset 0 0 0 2px #8a52c4,inset 0 2px 4px #0005}
+#bag.dropping .slot.full{outline:2px dashed #c8321e}
+/* ---------- Gravemere: old black iron and dried blood ---------- */
+:root{--ink:#d8c6b4;--paper:#1a0f10;--paper2:#0a0506;--wood:#4a1012;--wood2:#1c0506;--gold:#d4301c;--hand:'UnifrakturCook','Chancery Uralic','URW Chancery L',cursive}
+body{background:#050203}
+.hud,#panel,#actions,#choices,#item,#tip,#hover{box-shadow:0 0 0 1px #000,inset 0 0 26px #000,0 0 18px #3a000680}
+#quest,#panel,#choices{box-shadow:inset 0 9px 12px -7px #000,inset 0 -9px 12px -7px #000,inset 0 0 30px #000,0 0 26px #000}
+#quest h2,#panel h3,#choices h2,#choices h3,.hud h2,#panel h4,h1{color:#c4221a;text-shadow:0 0 10px #600,0 2px 0 #000}
+.hud .level,#panel .level,#log .level,#log .win{color:#ff6a4a}.hud .warn,#panel .warn,#log .warn{color:#ff5040}#players,#log .talk{color:#b8c8a8}
+.level,.win{color:#ff6a4a}
+button{background:linear-gradient(#35191a,#180a0b);color:#e4d2c0;border-color:#5a1416;border-radius:5px;box-shadow:0 2px 0 #000}
+button:hover{background:linear-gradient(#5a1c1e,#2a0c0d)}
+button.on{background:linear-gradient(#8a1210,#4c0807);color:#fff0e8}
+#view button{background:linear-gradient(#35191a,#180a0b)}
+input,select{background:#0e0708;color:var(--ink);border-color:#5a1416}
+.slot{background:#24191a;box-shadow:inset 0 2px 8px #000;border-radius:4px}.slot.full:hover{background:#3c2022}.slot small{color:#8a6a62}
+.hud,.hud.pop,#actions,#panel,#choices{border-radius:5px}
+#hpbar,.bar{background:#2a0c0c}#hpbar i{background:linear-gradient(#d0140c,#6a0604)}.bar i{background:#8a1a12}
+#log div{background:#0c0607e8;color:var(--ink);border-color:#4a1012}
+#title{background:radial-gradient(circle at 26% 34%,#4a0a0c,#0c0305 46%,#000 80%)}
+#title h1{font-size:62px;letter-spacing:6px;text-transform:uppercase;color:#b01810;text-shadow:0 0 30px #900,0 5px 0 #000}
+.slot .wear{background:#8a9a50}
+/* quiet: thin grey type on black, and it fades away until you reach for it */
+:root{--hand:'Times New Roman','Nimbus Roman',serif;--book:'Times New Roman','Nimbus Roman',serif}
+.hud,#panel,#actions,#choices,#item,#tip,#hover,#log div{background:#000000d8!important;color:#a8a49a;border:1px solid #2a2826!important;border-radius:0!important;box-shadow:none!important}
+#quest h2,#panel h3,#choices h2,#choices h3,.hud h2,#panel h4,h1{color:#a8a49a;text-shadow:none;font-weight:400;letter-spacing:.06em}
+.hud .level,#panel .level,#log .level,#log .win,.level,.win,.hud .warn,#panel .warn,#log .warn,#log .talk,#players{color:#c8c2b4;font-weight:400}
+button,button.on,button:hover,#view button,input,select{background:#000;color:#a8a49a;border:1px solid #34312e;border-radius:0;box-shadow:none;text-shadow:none}
+button.on{border-color:#a8a49a}button:hover{color:#e8e4da}
+.slot,.slot.full:hover{background:#0c0b0b;border-radius:0;box-shadow:none}#hpbar{display:none}
+#status,#quest,#actions,#view,#mapbox{opacity:.28;transition:opacity .6s}
+#status:hover,#quest:hover,#actions:hover,#view:hover,#mapbox:hover{opacity:1}
+#quest{border-width:1px!important}#title{background:#000}
+#title h1{color:#8a867c;font-weight:400;letter-spacing:.18em;font-size:40px;text-shadow:none;text-transform:lowercase}#title h1 img{display:none}
+</style>
+<div id="stage"><canvas id="world"></canvas><canvas id="over"></canvas><div id="loading">Digging it up…</div><div id="view"><button id="left" title="Turn left">⟲</button><button id="right" title="Turn right">⟳</button><button id="in" title="Closer">＋</button><button id="out" title="Farther">－</button></div><div id="tip"></div><div id="log"></div><div id="hover"></div>
+  <div class="hud" id="status"><div class="skill big"><b id="hp"></b><b id="coins"></b></div><div id="hpbar"><i></i></div><div id="gear"></div><div id="buffs"></div><div id="players"></div></div>
+  <div class="hud" id="quest"><h2></h2><b id="qtitle"></b><div id="qtext"></div><div id="bounty" class="level"></div></div>
+  <div class="hud shut" id="mapbox"><h2><span title="Click to walk, scroll to zoom">Map</span><button id="mapout" title="Zoom map out">−</button><button id="mapin" title="Zoom map in">＋</button><button id="maphide" title="Hide or show the map (M)">▾</button></h2><canvas id="minimap"></canvas></div>
+  <div id="dock">
+    <div class="hud pop" id="pop-bag"><h2><span>Satchel <span id="bagnote"></span></span><span><button id="dropmode" title="Then click things to throw them away">Drop</button> <button data-shut="bag">✕</button></span></h2><div id="bagtabs"></div><div id="bag"></div></div>
+    <div class="hud pop" id="pop-worn"><h2><span>Wearing · click to take off</span><button data-shut="worn">✕</button></h2><div id="worn"></div></div>
+    <div class="hud pop" id="pop-skills"><h2><span>Skills</span><button data-shut="skills">✕</button></h2><div id="skills"></div></div>
+    <div class="hud pop" id="pop-menu"><h2><span>Menu</span><button data-shut="menu">✕</button></h2>
+      <div class="row"><button id="hero">My hero</button><button id="online">Friends</button><button id="fresh">Heroes &amp; saves</button></div>
+      <div class="row"><select id="quality" title="Graphics"></select><button id="voice">Voice</button></div>
+      <div class="row"><button id="gore"></button><button id="scares"></button></div>
+      <div class="row music"><select id="music"><option value="auto">Music for each place</option><option value="off">No music</option></select><input type="range" id="volume" min="0" max="100" value="60" title="Volume"></div>
+    </div>
+  </div>
+  <div id="actions">
+    <button data-pop="bag">Satchel<kbd>I</kbd></button><button data-pop="worn">Gear<kbd>E</kbd></button><button data-pop="skills">Skills<kbd>K</kbd></button><button id="build">Build<kbd>B</kbd></button><button id="fpv">Eyes<kbd>V</kbd></button><button id="lorebtn">Memories<kbd>J</kbd></button><button id="ride" style="display:none">Ride</button><button id="show">Show me</button><button id="auto">Do it for me</button><button data-pop="menu">⚙ Menu<kbd>O</kbd></button>
+  </div>
+  <div id="panel"></div></div><div id="item"></div>
+<div id="title"><div class="figure"><h1><img src="icon.svg" alt=""> Gravemere</h1><canvas id="portrait"></canvas></div><div id="choices"></div></div>
+<div id="wait"></div><input type="file" id="file" accept=".json" hidden>
+<script src="content.js"></script><script src="random.js"></script><script src="core.js"></script><script src="voices.js"></script><script src="vendor/three.min.js"></script><script src="vendor/GLTFLoader.js"></script><script src="vendor/SkeletonUtils.js"></script><script src="assets.js"></script><script src="fx.js"></script><script src="smooth.js"></script><script src="view.js"></script><script src="sound.js"></script><script src="horror.js"></script><script src="game.js"></script><script src="demo.js"></script>
